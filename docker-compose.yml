@@ -1,0 +1,200 @@
+services:
+  yokan-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.yokantest
+      args:
+        BUILDKIT_INLINE_CACHE: "1"
+        NODE_IMAGE: "${NODE_IMAGE:-node:22-alpine}"
+        # 🔥 必须作为构建参数传入：Next.js 的 rewrites() 在构建期求值，
+        # 否则 /api/v1 代理会烘焙成 http://localhost:8692（容器内即前端自身）而失效。
+        BACKEND_URL: "http://yokan-backend:8692"
+    container_name: yokan-frontend
+    ports:
+      - "3159:3159"
+    environment:
+      - NODE_ENV=production
+      - NEXT_TELEMETRY_DISABLED=1
+      - BACKEND_URL=http://yokan-backend:8692
+    depends_on:
+      - yokan-backend
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
+    restart: unless-stopped
+
+  yokan-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.yokantest2
+      target: server
+      args:
+        BUILDKIT_INLINE_CACHE: "1"
+        GO_IMAGE: "${GO_IMAGE:-golang:1.25-bookworm}"
+        DEBIAN_IMAGE: "${DEBIAN_IMAGE:-debian:bookworm-slim}"
+        NODE_MAJOR: "22"
+        CODEX_CLI_VERSION: "${CODEX_CLI_VERSION:-0.125.0}"
+        CLAUDE_CLI_VERSION: "${CLAUDE_CLI_VERSION:-latest}"
+        GO_PROXY_LIST: "https://goproxy.cn|https://goproxy.io|https://mirrors.aliyun.com/goproxy/|direct"
+        APT_PRIMARY_MIRROR: "${APT_PRIMARY_MIRROR:-http://mirrors.ustc.edu.cn/debian}"
+        APT_SECURITY_MIRROR: "${APT_SECURITY_MIRROR:-http://mirrors.ustc.edu.cn/debian-security}"
+    container_name: yokan-backend
+    working_dir: /app
+    env_file:
+      - ./yokantest2/config.env.docker
+    ports:
+      - "8692:8692"
+      - "10808:10808"  # 代理池 SOCKS5 出口网关（方案A）
+      - "18080:18080"  # 代理池 HTTP/CONNECT 出口网关（方案A）
+      - "18081:18081"  # 代理池网关健康检查
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '2'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+    environment:
+      - HOST_TOOLS_DIR=${HOST_TOOLS_DIR:-./yokantest2/tools}  # 宿主机工具目录，沙箱 bind mount 用
+      - CODEX_HOME=/app/data/codex-home
+      - YOKAN_CODEX_HOME=/app/data/codex-home
+      - YOKAN_CODEX_SEED_HOME=/home/yokan/.codex-host
+      - EMBEDDED_WORKER_ENABLED=false
+      - WORKER_CONCURRENCY=10
+      - YOKAN_PROXY_GATEWAY_ENABLED=true
+      - YOKAN_PROXY_GATEWAY_ENV_ENABLED=true
+      - YOKAN_PROXY_GATEWAY_SOCKS_ADDR=0.0.0.0:10808
+      - YOKAN_PROXY_GATEWAY_HTTP_ADDR=0.0.0.0:18080
+      - YOKAN_PROXY_GATEWAY_HEALTH_ADDR=0.0.0.0:18081
+      - YOKAN_PROXY_GATEWAY_SOCKS_URL=socks5h://127.0.0.1:10808
+      - YOKAN_PROXY_GATEWAY_HTTP_URL=http://127.0.0.1:18080
+      - YOKAN_PROXY_GATEWAY_MAX_ATTEMPTS=20
+      - YOKAN_PROXY_GATEWAY_DIAL_TIMEOUT_SEC=8
+    restart: unless-stopped
+    volumes:
+      - yokan-data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock  # 允许后端调用宿主机 Docker 执行沙箱
+      - ${HOST_TOOLS_DIR:-./yokantest2/tools}:/app/tools  # 工具目录持久化
+      - ${HOME}/.codex:/home/yokan/.codex-host:ro
+
+  yokan-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.yokantest2
+      target: worker
+      args:
+        BUILDKIT_INLINE_CACHE: "1"
+        GO_IMAGE: "${GO_IMAGE:-golang:1.25-bookworm}"
+        DEBIAN_IMAGE: "${DEBIAN_IMAGE:-debian:bookworm-slim}"
+        GO_PROXY_LIST: "https://goproxy.cn|https://goproxy.io|https://mirrors.aliyun.com/goproxy/|direct"
+        APT_PRIMARY_MIRROR: "${APT_PRIMARY_MIRROR:-http://mirrors.ustc.edu.cn/debian}"
+        APT_SECURITY_MIRROR: "${APT_SECURITY_MIRROR:-http://mirrors.ustc.edu.cn/debian-security}"
+    container_name: yokan-worker
+    working_dir: /app
+    env_file:
+      - ./yokantest2/config.env.docker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '2'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+    environment:
+      - HOST_TOOLS_DIR=${HOST_TOOLS_DIR:-./yokantest2/tools}
+      - CODEX_HOME=/app/data/codex-home
+      - YOKAN_CODEX_HOME=/app/data/codex-home
+      - YOKAN_CODEX_SEED_HOME=/home/yokan/.codex-host
+      - INTERNAL_API_BASE_URL=http://yokan-backend:8692
+      - WORKER_CONCURRENCY=10
+      - WORKER_HEALTH_PORT=8693
+      - YOKAN_PROXY_GATEWAY_ENABLED=false
+      - YOKAN_PROXY_GATEWAY_ENV_ENABLED=true
+      - YOKAN_PROXY_GATEWAY_SOCKS_ADDR=0.0.0.0:10808
+      - YOKAN_PROXY_GATEWAY_HTTP_ADDR=0.0.0.0:18080
+      - YOKAN_PROXY_GATEWAY_HEALTH_ADDR=0.0.0.0:18081
+      - YOKAN_PROXY_GATEWAY_SOCKS_URL=socks5h://yokan-backend:10808
+      - YOKAN_PROXY_GATEWAY_HTTP_URL=http://yokan-backend:18080
+      - YOKAN_PROXY_GATEWAY_MAX_ATTEMPTS=20
+      - YOKAN_PROXY_GATEWAY_DIAL_TIMEOUT_SEC=8
+    restart: unless-stopped
+    volumes:
+      - yokan-data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${HOST_TOOLS_DIR:-./yokantest2/tools}:/app/tools
+      - ${HOME}/.codex:/home/yokan/.codex-host:ro
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: yokan-postgres
+    ports:
+      - "9487:9487"
+    env_file:
+      - ./yokantest2/config.env.docker
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres.conf:/etc/postgresql/postgresql.conf
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -p 9487"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: yokan-redis
+    ports:
+      - "10090:10090"
+    env_file:
+      - ./yokantest2/config.env.docker
+    volumes:
+      - redis-data:/data
+    command: >
+      sh -c 'redis-server --port 10090 --requirepass "$$REDIS_PASSWORD"
+      --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru'
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 64M
+          cpus: '0.1'
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 10090 -a \"$$REDIS_PASSWORD\" ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  yokan-data:
+  postgres-data:
+  redis-data:

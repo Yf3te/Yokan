@@ -1,0 +1,173 @@
+ARG GO_IMAGE=golang:1.25-bookworm
+ARG DEBIAN_IMAGE=debian:bookworm-slim
+ARG NODE_MAJOR=22
+ARG CODEX_CLI_VERSION=0.125.0
+FROM ${GO_IMAGE} AS builder
+
+ARG GO_PROXY_LIST=https://goproxy.cn|https://goproxy.io|https://mirrors.aliyun.com/goproxy/|direct
+ARG APT_PRIMARY_MIRROR=http://mirrors.ustc.edu.cn/debian
+ARG APT_SECURITY_MIRROR=http://mirrors.ustc.edu.cn/debian-security
+
+WORKDIR /app
+
+ENV GOPROXY=${GO_PROXY_LIST}
+ENV GOSUMDB=off
+ENV GO111MODULE=on
+ENV CGO_ENABLED=1
+
+# 安装构建依赖
+RUN set -eux; \
+    if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i "s|http://deb.debian.org/debian-security|${APT_SECURITY_MIRROR}|g; s|https://deb.debian.org/debian-security|${APT_SECURITY_MIRROR}|g; s|http://deb.debian.org/debian|${APT_PRIMARY_MIRROR}|g; s|https://deb.debian.org/debian|${APT_PRIMARY_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
+    fi; \
+    apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update; \
+    apt-get install -y --no-install-recommends ca-certificates; \
+    rm -rf /var/lib/apt/lists/*
+
+# 复制 go.mod/go.sum 并预下载依赖
+COPY yokantest2/go.mod yokantest2/go.sum ./
+RUN go mod download
+
+# 复制源码并构建
+COPY yokantest2 ./
+RUN go build -buildvcs=false -o /bin/server ./cmd/server && \
+    go build -buildvcs=false -o /bin/worker ./cmd/worker && \
+    go build -buildvcs=false -o /bin/change_password ./cmd/change_password
+
+# ========== 第二阶段：运行环境（HTTP 服务） ==========
+FROM ${DEBIAN_IMAGE} AS server
+
+ARG APT_PRIMARY_MIRROR=http://mirrors.ustc.edu.cn/debian
+ARG APT_SECURITY_MIRROR=http://mirrors.ustc.edu.cn/debian-security
+ARG NODE_MAJOR=22
+ARG CODEX_CLI_VERSION=0.125.0
+ARG CLAUDE_CLI_VERSION=latest
+ARG YOKAN_UID=10001
+ARG YOKAN_GID=10001
+
+WORKDIR /app
+
+RUN set -eux; \
+    if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i "s|http://deb.debian.org/debian-security|${APT_SECURITY_MIRROR}|g; s|https://deb.debian.org/debian-security|${APT_SECURITY_MIRROR}|g; s|http://deb.debian.org/debian|${APT_PRIMARY_MIRROR}|g; s|https://deb.debian.org/debian|${APT_PRIMARY_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
+    fi; \
+    apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update; \
+    apt-get install -y --no-install-recommends ca-certificates tzdata libstdc++6 curl gnupg python3 chromium; \
+    install -d -m 0755 /etc/apt/keyrings; \
+    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg; \
+    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main" > /etc/apt/sources.list.d/nodesource.list; \
+    apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update; \
+    apt-get install -y --no-install-recommends nodejs; \
+    codex_native_pkg=""; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) codex_native_pkg="@openai/codex-linux-x64@npm:@openai/codex@${CODEX_CLI_VERSION}-linux-x64" ;; \
+        arm64) codex_native_pkg="@openai/codex-linux-arm64@npm:@openai/codex@${CODEX_CLI_VERSION}-linux-arm64" ;; \
+    esac; \
+    if [ -n "${codex_native_pkg}" ]; then \
+        npm install -g "@openai/codex@${CODEX_CLI_VERSION}" "${codex_native_pkg}"; \
+    else \
+        npm install -g "@openai/codex@${CODEX_CLI_VERSION}"; \
+    fi; \
+    install -d -m 0755 /opt/yokan-tools/claude; \
+    npm install --prefix /opt/yokan-tools/claude --omit=dev --no-audit --no-fund "@anthropic-ai/claude-code@${CLAUDE_CLI_VERSION}"; \
+    printf '%s\n' '#!/bin/sh' 'set -eu' 'exec /opt/yokan-tools/claude/node_modules/.bin/claude "$@"' > /usr/local/bin/claude; \
+    chmod 0755 /usr/local/bin/claude; \
+    codex --version; \
+    claude --version || true; \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime; \
+    echo "Asia/Shanghai" > /etc/timezone; \
+    rm -rf /var/lib/apt/lists/*
+
+RUN set -eux; \
+    groupadd --system --gid "${YOKAN_GID}" yokan; \
+    useradd --uid "${YOKAN_UID}" --gid yokan --groups root --create-home --home-dir /home/yokan --shell /bin/sh yokan; \
+    install -d -o yokan -g yokan -m 0755 /app; \
+    install -d -o yokan -g yokan -m 0700 \
+        /home/yokan \
+        /app/data \
+        /app/data/codex-home \
+        /app/data/.cache \
+        /app/data/.config \
+        /app/data/.local \
+        /app/data/.local/share \
+        /app/data/.npm-cache
+
+# 拷贝可执行文件和配置
+COPY --from=builder /bin/server /app/server
+COPY --from=builder /bin/change_password /app/change_password
+COPY yokantest2/data ./data
+COPY yokantest2/CrackDict ./CrackDict
+
+RUN set -eux; \
+    chown -R yokan:yokan /app /home/yokan; \
+    chmod 0755 /app; \
+    chmod 0700 /home/yokan /app/data/codex-home /app/data/.cache /app/data/.config /app/data/.npm-cache
+
+EXPOSE 8692
+
+ENV HOME=/home/yokan \
+    USER=yokan \
+    LOGNAME=yokan \
+    XDG_CACHE_HOME=/app/data/.cache \
+    XDG_CONFIG_HOME=/app/data/.config \
+    XDG_DATA_HOME=/app/data/.local/share \
+    NPM_CONFIG_CACHE=/app/data/.npm-cache
+
+USER yokan
+
+CMD ["./server"]
+
+# ========== 第三阶段：运行环境（Worker 服务） ==========
+FROM ${DEBIAN_IMAGE} AS worker
+
+ARG APT_PRIMARY_MIRROR=http://mirrors.ustc.edu.cn/debian
+ARG APT_SECURITY_MIRROR=http://mirrors.ustc.edu.cn/debian-security
+ARG YOKAN_UID=10001
+ARG YOKAN_GID=10001
+
+WORKDIR /app
+
+RUN set -eux; \
+    if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i "s|http://deb.debian.org/debian-security|${APT_SECURITY_MIRROR}|g; s|https://deb.debian.org/debian-security|${APT_SECURITY_MIRROR}|g; s|http://deb.debian.org/debian|${APT_PRIMARY_MIRROR}|g; s|https://deb.debian.org/debian|${APT_PRIMARY_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
+    fi; \
+    apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update; \
+    apt-get install -y --no-install-recommends ca-certificates tzdata libstdc++6 chromium; \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime; \
+    echo "Asia/Shanghai" > /etc/timezone; \
+    rm -rf /var/lib/apt/lists/*
+
+RUN set -eux; \
+    groupadd --system --gid "${YOKAN_GID}" yokan; \
+    useradd --uid "${YOKAN_UID}" --gid yokan --groups root --create-home --home-dir /home/yokan --shell /bin/sh yokan; \
+    install -d -o yokan -g yokan -m 0755 /app; \
+    install -d -o yokan -g yokan -m 0700 \
+        /home/yokan \
+        /app/data \
+        /app/data/codex-home \
+        /app/data/.cache \
+        /app/data/.config \
+        /app/data/.local \
+        /app/data/.local/share
+
+COPY --from=builder /bin/worker /app/worker
+COPY yokantest2/data ./data
+COPY yokantest2/CrackDict ./CrackDict
+
+RUN set -eux; \
+    chown -R yokan:yokan /app /home/yokan; \
+    chmod 0755 /app; \
+    chmod 0700 /home/yokan /app/data/codex-home /app/data/.cache /app/data/.config
+
+EXPOSE 8693
+
+ENV HOME=/home/yokan \
+    USER=yokan \
+    LOGNAME=yokan \
+    XDG_CACHE_HOME=/app/data/.cache \
+    XDG_CONFIG_HOME=/app/data/.config \
+    XDG_DATA_HOME=/app/data/.local/share
+
+USER yokan
+
+CMD ["./worker"]

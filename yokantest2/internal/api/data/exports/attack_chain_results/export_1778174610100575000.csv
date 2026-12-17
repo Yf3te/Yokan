@@ -1,0 +1,3 @@
+﻿id,execution_id,data_type,value,subdomain,tool_name,result_key,result_value,payload_json,created_at,chain_id,formula,late_field,node_id,parent_id,project_id,source_id
+1,exec_results_export_1,subdomain_result,sub-0.example.com,sub-0.example.com,subfinder,sub-0,sub-0.example.com,"{""formula"":""=cmd|' /C calc'!A0"",""subdomain"":""sub-0.example.com"",""value"":""sub-0.example.com""}",2026-05-07T09:00:00Z,7,'=cmd|' /C calc'!A0,,node-subdomain,,18,
+2,exec_results_export_1,subdomain_result,sub-1.example.com,sub-1.example.com,subfinder,sub-1,sub-1.example.com,"{""late_field"":""kept-in-payload-json"",""subdomain"":""sub-1.example.com"",""value"":""sub-1.example.com""}",2026-05-07T09:01:00Z,7,,kept-in-payload-json,node-subdomain,,18,

@@ -1,0 +1,75 @@
+# ========== 前端排除 ==========
+yokantest/node_modules
+yokantest/.next
+yokantest/.git
+yokantest/.vscode
+yokantest/*.log
+yokantest/tsconfig.tsbuildinfo
+
+# ========== 后端排除 ==========
+yokantest2/node_modules
+yokantest2/.git
+yokantest2/bin
+yokantest2/server
+yokantest2/change_password
+yokantest2/worker
+yokantest2/*.log
+yokantest2/logs
+yokantest2/cache
+yokantest2/.cache
+yokantest2/.gocache
+yokantest2/.gomodcache
+yokantest2/.DS_Store
+
+# ========== 根目录排除 ==========
+.git
+.gitignore
+.gitattributes
+.DS_Store
+**/.DS_Store
+
+# ========== 排除无关目录 ==========
+ICP_Query-main
+
+# ========== 排除根目录无关文件（减少构建上下文） ==========
+*.md
+*.log
+*.backup
+daemon.json
+start.bat
+start.sh
+stop.sh
+start_docker.bat
+package.json
+package-lock.json
+go.mod
+go.sum
+
+# ========== 排除临时/生成文件 ==========
+fileleak_optimization_patches.go
+fix_fingerprint_rules.py
+fingerprint_rules_clean.json
+*_SUMMARY.md
+*_COMPLETED.md
+*_PATCH.md
+FINGERPRINT_ENGINE_*.md
+P0-*.md
+
+# ========== 本地 Agent/IDE 状态（避免 GB 级构建上下文） ==========
+.claude
+.kilo
+.kilocode
+.omx
+.superpowers
+.vscode
+console.txt
+
+# ========== 构建/测试缓存（会导致 Docker context GB 级膨胀） ==========
+**/.cache
+**/.gocache
+**/.gomodcache
+**/.pytest_cache
+**/coverage
+**/dist
+**/tmp
+**/temp

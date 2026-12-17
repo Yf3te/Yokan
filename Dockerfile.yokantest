@@ -1,0 +1,61 @@
+ARG NODE_IMAGE=node:22-alpine
+FROM ${NODE_IMAGE} AS builder
+
+WORKDIR /app
+
+# 配置镜像源 + npm源（合并为一个RUN层）
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apk/repositories && \
+    npm config set registry https://registry.npmmirror.com && \
+    npm config set fetch-retries 5 && \
+    npm config set fetch-timeout 300000 && \
+    npm config set maxsockets 3
+
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# 🔥 第一步：只复制依赖描述文件（利用Docker层缓存）
+COPY yokantest/package.json yokantest/package-lock.json* ./
+
+# GitNexus 是本地代码导航/索引辅助，不属于前端运行时或镜像构建链路。
+# Docker 构建只临时裁剪复制进镜像层的 manifest，不修改仓库里的 package.json / package-lock.json。
+RUN node -e 'const fs=require("fs"); const prunePkg=()=>{ const p="package.json"; const data=JSON.parse(fs.readFileSync(p,"utf8")); if(data.devDependencies) delete data.devDependencies.gitnexus; if(data.scripts){ for(const key of Object.keys(data.scripts)){ if(key==="gitnexus" || key.startsWith("gitnexus:")) delete data.scripts[key]; } } fs.writeFileSync(p, JSON.stringify(data,null,2)+"\n"); }; const pruneLock=()=>{ const p="package-lock.json"; if(!fs.existsSync(p)) return; const data=JSON.parse(fs.readFileSync(p,"utf8")); if(data.packages?.[""]?.devDependencies) delete data.packages[""].devDependencies.gitnexus; const drop=new Set(["gitnexus","tree-sitter","tree-sitter-c","tree-sitter-c-sharp","tree-sitter-cpp","tree-sitter-dart","tree-sitter-go","tree-sitter-java","tree-sitter-javascript","tree-sitter-kotlin","tree-sitter-php","tree-sitter-proto","tree-sitter-python","tree-sitter-ruby","tree-sitter-rust","tree-sitter-swift","tree-sitter-typescript"]); if(data.packages){ for(const key of Object.keys(data.packages)){ const name=key.split("/").pop(); if(key==="node_modules/gitnexus" || key.startsWith("node_modules/gitnexus/") || drop.has(name)) delete data.packages[key]; } } if(data.dependencies){ for(const key of Object.keys(data.dependencies)){ if(drop.has(key)) delete data.dependencies[key]; } } fs.writeFileSync(p, JSON.stringify(data,null,2)+"\n"); }; prunePkg(); pruneLock();' && \
+    if [ -f package-lock.json ]; then \
+        sed -i 's|https://registry.npmjs.org|https://registry.npmmirror.com|g' package-lock.json || true; \
+    fi && \
+    npm ci --legacy-peer-deps --fetch-timeout=300000 --fetch-retries=5
+
+# 🔥 第二步：复制源码（node_modules已在上一层缓存）
+COPY yokantest ./
+
+# 🔥 rewrites() 是在「构建期」求值并写进 .next/routes-manifest.json 的，
+# 所以 BACKEND_URL 必须在这里（构建期）注入，只在 compose 的 environment 里设是来不及的。
+# 缺了它，/api/v1 代理会被烘焙成 http://localhost:8692 —— 而在前端容器里 localhost
+# 就是前端自己，后端并不在那里，于是代理请求 ECONNREFUSED，对外表现为 HTTP 500。
+ARG BACKEND_URL=http://yokan-backend:8692
+
+# 🔥 构建生产版本
+RUN BACKEND_URL="${BACKEND_URL}" \
+    NODE_NO_WARNINGS=1 \
+    NODE_OPTIONS=--no-deprecation \
+    NEXT_TELEMETRY_DISABLED=1 \
+    npx next build
+
+# ========== 第二阶段：运行环境（精简镜像） ==========
+FROM ${NODE_IMAGE}
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# 🔥 只复制 package.json 并安装生产依赖（不含devDependencies，镜像更小）
+COPY --from=builder /app/package.json ./
+RUN npm config set registry https://registry.npmmirror.com && \
+    npm ci --omit=dev --legacy-peer-deps --fetch-timeout=300000 --fetch-retries=5 2>/dev/null || \
+    npm install --omit=dev --legacy-peer-deps --fetch-timeout=300000 --fetch-retries=5
+
+# 🔥 只复制构建产物
+COPY --from=builder /app/.next ./.next
+
+EXPOSE 3159
+
+CMD ["npx", "next", "start", "-H", "0.0.0.0", "-p", "3159"]

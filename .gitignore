@@ -1,0 +1,22 @@
+.omx/
+
+# macOS filesystem metadata
+.DS_Store
+
+# local scratch probes
+/tmp_codex_check/
+**/tmp_codex_check/
+# GitNexus local index
+.gitnexus/
+
+# local secrets and runtime state
+.env
+yokantest2/config.env
+yokantest2/data/global-config.json
+yokantest2/.gocache/
+yokantest2/logs/
+yokantest2/ai_api.log
+yokantest2/ai_debug.log
+.claude/
+.codex/
+.vscode/

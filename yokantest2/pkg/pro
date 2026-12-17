@@ -1,0 +1,130 @@
+package proxy
+
+import (
+	"crypto/tls"
+	"net/http"
+	"net/http/cookiejar"
+	"time"
+)
+
+// ClientOptions HTTP客户端选项
+type ClientOptions struct {
+	Timeout           time.Duration // 超时时间
+	FollowRedirects   bool          // 是否跟随重定向
+	MaxRedirects      int           // 最大重定向次数
+	InsecureSkipTLS   bool          // 是否跳过TLS验证
+	EnableCookieJar   bool          // 是否启用Cookie Jar
+	CustomHeaders     http.Header   // 自定义请求头
+	MaxIdleConns      int           // 最大空闲连接数
+	MaxConnsPerHost   int           // 每个主机最大连接数
+	IdleConnTimeout   time.Duration // 空闲连接超时
+	TLSHandshakeTime  time.Duration // TLS握手超时
+	DisableKeepAlives bool          // 是否禁用Keep-Alive
+}
+
+// DefaultClientOptions 默认客户端选项
+func DefaultClientOptions() ClientOptions {
+	return ClientOptions{
+		Timeout:          30 * time.Second,
+		FollowRedirects:  true,
+		MaxRedirects:     10,
+		InsecureSkipTLS:  false,
+		EnableCookieJar:  false,
+		MaxIdleConns:     100,
+		MaxConnsPerHost:  10,
+		IdleConnTimeout:  90 * time.Second,
+		TLSHandshakeTime: 10 * time.Second,
+	}
+}
+
+// NewHTTPClient 创建新的HTTP客户端(使用全局代理配置)
+func NewHTTPClient(opts ClientOptions) (*http.Client, error) {
+	manager := GetGlobalManager()
+	return NewHTTPClientWithProxy(manager, opts)
+}
+
+// NewHTTPClientWithProxy 创建带指定代理配置的HTTP客户端
+func NewHTTPClientWithProxy(manager *GlobalProxyManager, opts ClientOptions) (*http.Client, error) {
+	// 创建基础客户端
+	client, err := manager.CreateHTTPClient()
+	if err != nil {
+		return nil, err
+	}
+
+	// 应用自定义选项
+	client.Timeout = opts.Timeout
+
+	// 配置Transport
+	var transport *http.Transport
+	if client.Transport != nil {
+		transport = client.Transport.(*http.Transport)
+	} else {
+		transport = &http.Transport{}
+	}
+
+	// TLS配置
+	if opts.InsecureSkipTLS {
+		transport.TLSClientConfig = &tls.Config{
+			InsecureSkipVerify: true,
+		}
+	}
+
+	// 连接池配置
+	transport.MaxIdleConns = opts.MaxIdleConns
+	transport.MaxIdleConnsPerHost = opts.MaxConnsPerHost
+	transport.IdleConnTimeout = opts.IdleConnTimeout
+	transport.TLSHandshakeTimeout = opts.TLSHandshakeTime
+	transport.DisableKeepAlives = opts.DisableKeepAlives
+
+	client.Transport = transport
+
+	// 重定向策略
+	if !opts.FollowRedirects {
+		client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
+	} else if opts.MaxRedirects > 0 {
+		client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			if len(via) >= opts.MaxRedirects {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		}
+	}
+
+	// Cookie Jar
+	if opts.EnableCookieJar {
+		jar, err := cookiejar.New(nil)
+		if err == nil {
+			client.Jar = jar
+		}
+	}
+
+	return client, nil
+}
+
+// NewSimpleHTTPClient 创建简单的HTTP客户端(使用默认选项)
+func NewSimpleHTTPClient() (*http.Client, error) {
+	return NewHTTPClient(DefaultClientOptions())
+}
+
+// NewHTTPClientWithTimeout 创建指定超时的HTTP客户端
+func NewHTTPClientWithTimeout(timeout time.Duration) (*http.Client, error) {
+	opts := DefaultClientOptions()
+	opts.Timeout = timeout
+	return NewHTTPClient(opts)
+}
+
+// NewInsecureHTTPClient 创建跳过TLS验证的HTTP客户端
+func NewInsecureHTTPClient() (*http.Client, error) {
+	opts := DefaultClientOptions()
+	opts.InsecureSkipTLS = true
+	return NewHTTPClient(opts)
+}
+
+// NewHTTPClientWithCookies 创建带Cookie支持的HTTP客户端
+func NewHTTPClientWithCookies() (*http.Client, error) {
+	opts := DefaultClientOptions()
+	opts.EnableCookieJar = true
+	return NewHTTPClient(opts)
+}

@@ -1,0 +1,95 @@
+# 日志文件字典 - 优化版 (约300条)
+# 基于zidian目录优化，聚焦国内SRC场景
+# ========================================
+
+# ===== 错误日志 (高危) =====
+error.log
+error_log
+errors.log
+logs/error.log
+apache/logs/error.log
+php-error.log
+php-errors.log
+php-fpm/error.log
+php-fpm/www-error.log
+www-error.log
+
+# ===== 访问日志 =====
+access.log
+access_log
+logs/access.log
+~log/access.log
+~logs/access.log
+tmp/access.log
+admin/_logs/access.log
+admin/logs/access.log
+cgi-bin/user.log
+
+# ===== 调试日志 =====
+debug.log
+debug.txt
+wp-content/debug.log
+
+# ===== 应用日志 =====
+app.log
+application.log
+laravel.log
+storage/logs/laravel.log
+nohup.out
+catalina.out
+active.log
+main.log
+output.log
+
+# ===== 系统日志 =====
+system.log
+server.log
+serverstatus.log
+
+# ===== SQL日志 =====
+sql.log
+database.log
+db.log
+dbaccess.log
+
+# ===== 安装日志 =====
+install.log
+update.log
+
+# ===== 开发工具日志 =====
+npm-debug.log
+yarn-error.log
+
+# ===== 业务日志 =====
+user.log
+login.log
+order.log
+order/order.log
+orders/orders.log
+members.log
+password.log
+ftp.log
+
+# ===== 其他日志 =====
+log.log
+trace.log
+file.log
+data.log
+default.log
+info.log
+out.log
+0.log
+test.log
+oa.log
+wp-app.log
+wp-config.log
+WEB-INF/logs/log.log
+
+# ===== 日志目录 =====
+logs/
+logs.sh
+logs.tar
+log.txt
+log.sql
+log.html
+sysinfo/logs

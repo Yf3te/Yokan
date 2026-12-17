@@ -1,0 +1,249 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  padding: 10px;
+  overflow: hidden;
+  background: var(--app-bg);
+  color: var(--text-primary);
+}
+
+.metricRow {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(92px, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.metric,
+.panel,
+.tablePanel {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card-bg);
+}
+
+.metric {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 38px;
+  padding: 7px 10px;
+}
+
+.metric b {
+  color: var(--primary);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.metric span,
+.inlineLabel {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.panel {
+  flex-shrink: 0;
+  padding: 10px;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.panelHeader b {
+  color: var(--text-primary);
+}
+
+.ruleGrid {
+  display: grid;
+  grid-template-columns: minmax(130px, 180px) minmax(120px, 160px) minmax(120px, 160px) minmax(260px, 1fr);
+  gap: 8px;
+}
+
+.ruleGrid :global(.ant-form-item) {
+  margin-bottom: 8px;
+}
+
+.addRow {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) 120px 88px;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.batchProgress {
+  display: grid;
+  grid-template-columns: minmax(160px, 260px) 1fr;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.tablePanel {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.tableToolbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.proxySearch {
+  width: 220px;
+}
+
+.compactSelect {
+  width: 112px;
+}
+
+.tablePanel :global(.ant-table) {
+  border-radius: 4px;
+  background: var(--card-bg) !important;
+  color: var(--text-primary) !important;
+}
+
+.tablePanel :global(.ant-table-wrapper),
+.tablePanel :global(.ant-spin-nested-loading),
+.tablePanel :global(.ant-spin-container),
+.tablePanel :global(.ant-table),
+.tablePanel :global(.ant-table-container) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tablePanel :global(.ant-table-container),
+.tablePanel :global(.ant-table-content),
+.tablePanel :global(.ant-table-tbody > tr > td),
+.tablePanel :global(.ant-pagination) {
+  background: var(--card-bg) !important;
+  color: var(--text-primary) !important;
+}
+
+.tablePanel :global(.ant-table-content) {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+.tablePanel :global(.ant-table-pagination) {
+  flex-shrink: 0;
+  margin: 8px 8px !important;
+}
+
+.tablePanel :global(.ant-table-thead > tr > th) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 34px;
+  padding: 6px 8px !important;
+  background: var(--table-header-bg) !important;
+  border-color: var(--border) !important;
+  font-weight: 600;
+  color: var(--text-primary) !important;
+}
+
+.tablePanel :global(.ant-table-tbody > tr > td) {
+  height: 38px;
+  padding: 5px 8px !important;
+  border-color: var(--border) !important;
+}
+
+.page :global(.ant-form-item-label > label),
+.page :global(.ant-checkbox-wrapper),
+.page :global(.ant-input),
+.page :global(.ant-input-number-input),
+.page :global(.ant-select-selection-item),
+.page :global(.ant-pagination-item a),
+.page :global(.ant-pagination-total-text) {
+  color: var(--text-primary) !important;
+}
+
+.page :global(.ant-input::placeholder),
+.page :global(textarea.ant-input::placeholder) {
+  color: var(--text-muted) !important;
+}
+
+.proxyRow {
+  height: 38px;
+}
+
+.mono {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace);
+  font-size: 12px;
+}
+
+.locationText {
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.gatewayBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text-primary);
+}
+
+.gatewayRow {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.gatewayRow > span:first-child,
+.gatewayHint,
+.gatewayWarn {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.gatewayCode {
+  margin: 4px 0 0 !important;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--code-bg, rgba(127, 127, 127, 0.08));
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.gatewayWarn {
+  margin: 0;
+}
+
+@media (max-width: 980px) {
+  .page {
+    min-width: 980px;
+  }
+
+  .metricRow {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}

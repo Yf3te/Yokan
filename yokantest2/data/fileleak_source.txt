@@ -1,0 +1,183 @@
+# 源码泄露字典 - 优化版 (约400条)
+# 基于zidian目录优化，聚焦国内SRC场景
+# ========================================
+
+# ===== Git泄露 (高危) =====
+.git
+.git/config
+.git/HEAD
+.git/index
+.git/logs/HEAD
+.git/objects/
+.gitignore
+.git-credentials
+app/.git/config
+
+# ===== SVN泄露 (高危) =====
+.svn
+.svn/entries
+.svn/wc.db
+.svn/pristine/
+
+# ===== IDE配置 =====
+.idea
+.idea/workspace.xml
+.idea/modules.xml
+.vscode
+.vscode/settings.json
+.vscode/sftp.json
+.vscode/launch.json
+.project
+.classpath
+.settings/
+
+# ===== 编辑器临时文件 =====
+.DS_Store
+.user.ini
+Thumbs.db
+*.swp
+*.swo
+index.php.swp
+config/.config.php.swp
+config/.config_global.php.swp
+
+# ===== 构建配置 =====
+package.json
+package-lock.json
+composer.json
+composer.lock
+pom.xml
+build.gradle
+build.xml
+Makefile
+Dockerfile
+docker-compose.yml
+Vagrantfile
+Gemfile
+Gemfile.lock
+
+# ===== CI/CD配置 =====
+.gitlab-ci.yml
+.travis.yml
+.github/workflows/
+Jenkinsfile
+.circleci/config.yml
+
+# ===== 历史文件 (高危) =====
+.bash_history
+.mysql_history
+.sh_history
+.zsh_history
+
+# ===== WEB-INF泄露 (Java高危) =====
+WEB-INF/web.xml
+WEB-INF/classes/
+WEB-INF/lib/
+WEB-INF.tar
+WEB-INF.war
+WEB-INF.zip
+META-INF/MANIFEST.MF
+META-INF/context.xml
+
+# ===== 源码文件备份 =====
+index.php~
+index.php.bak
+index.php.old
+index.php.1317078934
+index.php.hacked
+config.php~
+config.php.bak
+config.inc.php~
+configuration.inc.php~
+search.php~
+conn.jsp.bk
+conn.jspf
+admin_login.jsp.bak
+admin_login.jsp.bk
+admin_login.pl.bak
+admin_login.pl.bk
+login.jsp.bk
+login.pl.bk
+admin.jsp.bak
+admin_admin.jsp.bak
+admin_config.asp.bak
+admin_config.aspx.bak
+admin_config.jsp.bak
+admin_config.php.bak
+admin_index.asp.bak
+admin_index.jsp.bak
+admin_index_left.jsp.bak
+manage/index.jsp.bak
+manage/admin.jsp.bak
+
+# ===== 临时文件 =====
+index.html.old
+index.html~
+index.swp
+index.tpl
+www.old
+wwwroot.old
+old/
+temp/
+tmp/
+
+# ===== 版本控制相关 =====
+CVS/
+CVS/Root
+CVS/Entries
+.hg/
+.hgignore
+.bzr/
+
+# ===== 部署文件 =====
+deploy.sh
+deploy.yml
+deploy.json
+.env.example
+.env.sample
+
+# ===== 调试文件 =====
+debug.php
+debug.asp
+debug.aspx
+debug.htm
+debug.html
+debug.jsp
+debug.txt
+debug.yml
+debug.cgi
+debug.do
+
+# ===== 测试文件 =====
+test.php
+test.asp
+test.aspx
+test.htm
+test.html
+test.jsp
+test.cgi
+test.do
+test.conf
+test.sh
+test.txt
+test.xml
+test.jspx
+phptest.php
+jsptest.jsp
+jsptest.asp
+
+# ===== 开发文件 =====
+dev.html
+devel.aspx
+devel.jsp
+develop.jsp
+dev/applications
+dev/services
+
+# ===== Demo文件 =====
+demo.jsp
+demo.jspx
+demo/demo.jsp
+demo1.asp
+demo1.jsp
+demo1.php
